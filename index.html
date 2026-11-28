@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Seri QR Provizyon Okuyucu</title>
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --success: #16a34a;
+      --warning: #d97706;
+      --danger: #dc2626;
+      --border: #334155;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      padding: 12px;
+      background-color: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 540px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--card);
+      padding: 12px 16px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+
+    header h1 {
+      font-size: 1.05rem;
+      margin: 0;
+      font-weight: 700;
+    }
+
+    .badge {
+      background: var(--primary);
+      color: white;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 14px;
+      border: 1px solid var(--border);
+    }
+
+    #reader {
+      width: 100%;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #000;
+      min-height: 240px;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 11px 12px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: white;
+      transition: opacity 0.15s;
+    }
+
+    button:active {
+      opacity: 0.85;
+    }
+
+    .btn-primary { background: var(--primary); }
+    .btn-success { background: var(--success); }
+    .btn-warning { background: var(--warning); }
+    .btn-danger { background: var(--danger); }
+    .btn-secondary { background: #475569; }
+
+    .status-bar {
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      text-align: center;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      min-height: 42px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .status-ok {
+      border-color: var(--success);
+      color: #4ade80;
+    }
+
+    .status-dup {
+      border-color: var(--warning);
+      color: #fbbf24;
+    }
+
+    .status-err {
+      border-color: var(--danger);
+      color: #f87171;
+    }
+
+    .manual-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    input[type="text"], textarea {
+      width: 100%;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.95rem;
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 72px;
+      margin-top: 8px;
+    }
+
+    .export-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .list-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .list-box {
+      max-height: 300px;
+      overflow-y: auto;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px;
+    }
+
+    .list-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 10px;
+      border-bottom: 1px solid #1e293b;
+      font-family: monospace;
+      font-size: 1rem;
+    }
+
+    .list-item:last-child {
+      border-bottom: none;
+    }
+
+    .item-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .item-index {
+      color: var(--muted);
+      font-size: 0.8rem;
+      min-width: 32px;
+    }
+
+    .del-btn {
+      background: transparent;
+      color: #f87171;
+      padding: 4px 8px;
+      font-size: 0.85rem;
+      border: 1px solid #334155;
+    }
+
+    .empty-state {
+      text-align: center;
+      color: var(--muted);
+      padding: 24px 12px;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>QR Provizyon Tarayıcı</h1>
+      <span class="badge"><span id="totalCount">0</span> Evrak</span>
+    </header>
+
+    <div class="card">
+      <div id="reader"></div>
+      <div class="controls">
+        <button id="startBtn" class="btn-primary" onclick="startScanner()">Kamerayı Başlat</button>
+        <button id="stopBtn" class="btn-secondary" onclick="stopScanner()">Kamerayı Durdur</button>
+      </div>
+      <div id="statusBar" class="status-bar" style="margin-top: 10px;">
+        Kamerayı başlatın veya aşağıdan kod girin
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="font-size: 0.85rem; color: var(--muted); margin-bottom: 6px;">
+        Manuel Ekle veya Toplu Yapıştır (<code>64992068|1331,77</code> formatını otomatik ayıklar)
+      </div>
+      <div class="manual-row">
+        <input type="text" id="manualInput" placeholder="Örn: 64992068|1331,77 veya 64992068" onkeydown="if(event.key==='Enter') addManual()">
+        <button class="btn-success" onclick="addManual()" style="white-space: nowrap;">Ekle</button>
+      </div>
+      <details style="margin-top: 8px;">
+        <summary style="cursor: pointer; font-size: 0.85rem; color: var(--muted);">Toplu Satır Yapıştır</summary>
+        <textarea id="bulkInput" placeholder="Her satıra bir QR sonucu yapıştırın..."></textarea>
+        <button class="btn-primary" onclick="addBulk()" style="width: 100%; margin-top: 6px;">Toplu Listeye Aktar</button>
+      </details>
+    </div>
+
+    <div class="card">
+      <div class="export-grid">
+        <button class="btn-success" onclick="copyList()">Alt Alta Kopyala</button>
+        <button class="btn-primary" onclick="downloadCSV()">Excel / CSV İndir</button>
+      </div>
+      <div class="list-header">
+        <span>Okunan Provizyon Numaraları (En son üstte)</span>
+        <button class="del-btn" onclick="clearAll()">Tümünü Sil</button>
+      </div>
+      <div id="listBox" class="list-box"></div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "qr_provizyon_listesi_v1";
+    let codes = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    let html5QrCode = null;
+    let isScanning = false;
+    let lastScanText = "";
+    let lastScanTime = 0;
+
+    // Ses efekti üretici (harici dosya gerektirmez)
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function playTone(freq, duration, type = "sine") {
+      try {
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    function beepSuccess() {
+      playTone(880, 0.12, "sine");
+      if (navigator.vibrate) navigator.vibrate(80);
+    }
+
+    function beepDuplicate() {
+      playTone(300, 0.15, "sawtooth");
+      setTimeout(() => playTone(260, 0.18, "sawtooth"), 160);
+      if (navigator.vibrate) navigator.vibrate([100, 60, 100]);
+    }
+
+    function setStatus(msg, type = "") {
+      const bar = document.getElementById("statusBar");
+      bar.textContent = msg;
+      bar.className = "status-bar " + type;
+    }
+
+    // "64992068|1331,77" -> "64992068" ayıklama fonksiyonu
+    function extractProvision(rawText) {
+      if (!rawText) return "";
+      const cleaned = String(rawText).trim();
+      const firstPart = cleaned.split("|")[0].trim();
+      return firstPart;
+    }
+
+    function saveAndRender() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(codes));
+      document.getElementById("totalCount").textContent = codes.length;
+      const listBox = document.getElementById("listBox");
+
+      if (codes.length === 0) {
+        listBox.innerHTML = '<div class="empty-state">Henüz okunan provizyon numarası yok.</div>';
+        return;
+      }
+
+      listBox.innerHTML = codes.map((code, idx) => {
+        const docNumber = codes.length - idx;
+        return `
+          <div class="list-item">
+            <div class="item-left">
+              <span class="item-index">#${docNumber}</span>
+              <span>${code}</span>
+            </div>
+            <button class="del-btn" onclick="removeCode(${idx})">Sil</button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function processCode(rawText) {
+      const code = extractProvision(rawText);
+      if (!code) return false;
+
+      if (codes.includes(code)) {
+        beepDuplicate();
+        setStatus(`Mükerrer Kayıt: ${code} zaten listede!`, "status-dup");
+        return false;
+      }
+
+      codes.unshift(code);
+      saveAndRender();
+      beepSuccess();
+      setStatus(`Eklendi: ${code} (Toplam: ${codes.length})`, "status-ok");
+      return true;
+    }
+
+    async function startScanner() {
+      if (isScanning) return;
+
+      if (location.protocol !== "https:" && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
+        setStatus("Hata: Kamera için sayfa HTTPS üzerinden açılmalıdır!", "status-err");
+        return;
+      }
+
+      try {
+        if (!html5QrCode) {
+          html5QrCode = new Html5Qrcode("reader");
+        }
+
+        const config = {
+          fps: 15,
+          qrbox: { width: 240, height: 240 },
+          aspectRatio: 1.0
+        };
+
+        await html5QrCode.start(
+          { facingMode: "environment" },
+          config,
+          (decodedText) => {
+            const now = Date.now();
+            if (decodedText === lastScanText && now - lastScanTime < 1500) {
+              return;
+            }
+            lastScanText = decodedText;
+            lastScanTime = now;
+            processCode(decodedText);
+          },
+          () => {}
+        );
+
+        isScanning = true;
+        setStatus("Kamera aktif - QR kodu okutun", "status-ok");
+      } catch (err) {
+        setStatus("Kamera izni reddedildi veya arka kamera bulunamadı.", "status-err");
+      }
+    }
+
+    async function stopScanner() {
+      if (!html5QrCode || !isScanning) return;
+      try {
+        await html5QrCode.stop();
+        isScanning = false;
+        setStatus("Kamera durduruldu.");
+      } catch (err) {}
+    }
+
+    function addManual() {
+      const input = document.getElementById("manualInput");
+      if (!input.value.trim()) return;
+      processCode(input.value);
+      input.value = "";
+      input.focus();
+    }
+
+    function addBulk() {
+      const textarea = document.getElementById("bulkInput");
+      const lines = textarea.value.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      if (lines.length === 0) return;
+
+      let addedCount = 0;
+      let dupCount = 0;
+
+      lines.forEach(line => {
+        const code = extractProvision(line);
+        if (!code) return;
+        if (codes.includes(code)) {
+          dupCount++;
+        } else {
+          codes.unshift(code);
+          addedCount++;
+        }
+      });
+
+      saveAndRender();
+      textarea.value = "";
+      setStatus(`${addedCount} yeni eklendi, ${dupCount} mükerrer atlandı.`, "status-ok");
+    }
+
+    function removeCode(index) {
+      codes.splice(index, 1);
+      saveAndRender();
+    }
+
+    function clearAll() {
+      if (codes.length === 0) return;
+      if (confirm("Listedeki tüm provizyon numaraları silinecek. Emin misiniz?")) {
+        codes = [];
+        saveAndRender();
+        setStatus("Liste temizlendi.");
+      }
+    }
+
+    function copyList() {
+      if (codes.length === 0) {
+        setStatus("Kopyalanacak kayıt yok.", "status-err");
+        return;
+      }
+      // İlk okutulandan son okutulana doğru sıralı kopyalar
+      const ordered = [...codes].reverse().join("\n");
+      navigator.clipboard.writeText(ordered).then(() => {
+        setStatus(`${codes.length} provizyon numarası panoya kopyalandı!`, "status-ok");
+      }).catch(() => {
+        setStatus("Kopyalama başarısız oldu.", "status-err");
+      });
+    }
+
+    function downloadCSV() {
+      if (codes.length === 0) {
+        setStatus("İndirilecek kayıt yok.", "status-err");
+        return;
+      }
+      const ordered = [...codes].reverse();
+      const csvContent = "\uFEFFSira;Provizyon_No\n" + ordered.map((c, i) => `${i + 1};${c}`).join("\n");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      const dateStr = new Date().toISOString().slice(0, 10);
+      link.href = url;
+      link.download = `provizyon_listesi_${dateStr}.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+      setStatus("CSV dosyası indirildi.", "status-ok");
+    }
+
+    saveAndRender();
+  </script>
+</body>
+</html>
